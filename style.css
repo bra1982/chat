@@ -1,0 +1,420 @@
+/* Reset básico */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Fonte global + fundo gradiente */
+body {
+  font-family: 'Poppins', sans-serif;
+  background: linear-gradient(135deg, #141E30 0%, #243B55 100%);
+  color: #f0f0f0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  flex-direction: column;
+  /* Garante que o body ocupe toda a tela */
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden; /* Evita barras de rolagem indesejadas no body */
+}
+
+/* Container principal (setup) com efeito glass */
+.container {
+  background-color: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 15px;
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.5); /* Sombra mais suave */
+
+  padding: 40px;
+  text-align: center;
+  max-width: 400px;
+  width: 90%; /* Mais responsivo */
+  margin: 20px;
+  animation: fadeIn 0.5s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.container h1 {
+  font-size: 24px;
+  margin-bottom: 20px;
+  color: #ff9900;
+  font-weight: 600;
+}
+
+.input-group {
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.input-group label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 14px;
+  color: #f0f0f0;
+  font-weight: 300;
+}
+
+.input-group input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #444;
+  background-color: rgba(26, 26, 26, 0.6);
+  color: #f0f0f0;
+  font-size: 16px;
+  text-transform: uppercase;
+  outline: none;
+  transition: border 0.2s;
+}
+.input-group input:focus {
+  border: 1px solid #ff9900;
+}
+
+.btn-group {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.btn-group button {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  background-color: #ff9900;
+  color: #1a1a1a;
+  font-size: 16px;
+  font-weight: 600;
+  transition: background-color 0.2s, transform 0.2s;
+}
+.btn-group button:hover {
+  background-color: #e68a00;
+  transform: scale(1.02);
+}
+
+/* Container do chat - TELA CHEIA E RESPONSIVO */
+#chat-container {
+  width: 50vw; /* Padrão para desktop */
+  height: 100vh;
+  max-width: 100%;
+  max-height: 100%;
+  background-color: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+
+  display: none;
+  flex-direction: column;
+  padding: 10px;
+  margin: 0;
+  animation: fadeIn 0.5s ease;
+}
+
+#roomCodeDisplay {
+  color: #ff9900;
+  font-weight: 600;
+  padding: 5px 0;
+  font-size: 16px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 5px;
+}
+
+/* Área das mensagens */
+#messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 5px; /* Ajuste para melhor visualização */
+  scroll-behavior: smooth;
+}
+/* Barra de rolagem custom */
+#messages::-webkit-scrollbar {
+  width: 8px;
+}
+#messages::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.1);
+}
+#messages::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+}
+#messages::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* Estilo da mensagem - 100% da largura do container */
+.message {
+  margin: 5px 0;
+  padding: 10px;
+  border-radius: 10px;
+  width: 100%; /* Ocupa 100% da largura */
+  word-wrap: break-word;
+  animation: fadeInUp 0.3s ease;
+  /* Estilos para o balão de mensagem */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.message-header {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+
+.nickname {
+  font-weight: 600;
+}
+
+.timestamp {
+  color: #aaa;
+}
+
+.message-text {
+  padding: 8px 12px;
+  border-radius: 15px;
+  max-width: 100%; /* Garante que o texto não ultrapasse o balão */
+  word-wrap: break-word;
+}
+
+/* Mensagem do próprio usuário */
+.my-message {
+  align-items: flex-end;
+}
+.my-message .message-text {
+  background-color: #ff9900; /* Cor de destaque para o usuário */
+  color: #1a1a1a;
+  border-bottom-right-radius: 0;
+}
+
+/* Mensagem de outros usuários */
+.other-message {
+  align-items: flex-start;
+}
+.other-message .message-text {
+  background-color: rgba(255, 255, 255, 0.15); /* Cor suave para outros */
+  color: #f0f0f0;
+  border-bottom-left-radius: 0;
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.message img,
+.message video {
+  max-width: 100%;
+  border-radius: 10px;
+  margin-top: 10px;
+}
+
+/* Área de input - 100% da largura */
+#input-container {
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  background-color: rgba(51, 51, 51, 0.5);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  margin-top: 5px;
+  width: 100%; /* 100% da largura do chat-container */
+}
+#input-container textarea {
+  flex: 1;
+  padding: 8px;
+  font-size: 14px;
+  background-color: rgba(34, 34, 34, 0.6);
+  color: #f0f0f0;
+  border: 1px solid #444;
+  border-radius: 8px;
+  resize: none;
+  outline: none;
+  transition: border 0.2s;
+  width: 100%; /* Garante 100% de largura dentro do flex container */
+}
+#input-container textarea:focus {
+  border: 1px solid #ff9900;
+}
+
+/* Botão Enviar Minimalista */
+#sendButton {
+  padding: 8px 12px;
+  margin-left: 5px;
+  font-size: 14px;
+  background-color: #ff9900;
+  color: #1a1a1a;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: background-color 0.2s, transform 0.2s;
+  /* Minimalista: Usar ícone seria melhor, mas mantendo o texto por enquanto */
+}
+#sendButton:hover {
+  background-color: #e68a00;
+  transform: scale(1.03);
+}
+
+/* Botão Upload Minimalista (Ícone) */
+#uploadButton {
+  background-color: #28a745;
+  color: #fff;
+  width: 40px; /* Tamanho fixo para ícone */
+  height: 40px; /* Tamanho fixo para ícone */
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  border-radius: 8px;
+  margin-left: 5px;
+  border: none;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+#uploadButton:hover {
+  background-color: #218838;
+}
+#uploadButton svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Botões de Ação em uma Linha Minimalista */
+.action-buttons-group {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 0 5px;
+}
+
+.action-buttons-group button {
+  flex: 1;
+  min-width: 0;
+  padding: 8px; /* Padding reduzido */
+  border-radius: 8px;
+  font-size: 12px; /* Fonte menor */
+  font-weight: 600;
+  margin: 0;
+  white-space: nowrap;
+  border: none;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: background-color 0.2s;
+}
+
+/* Cores Botões de Ação */
+#clearButton {
+  background-color: #dc3545; /* Vermelho */
+  color: #fff;
+}
+#clearButton:hover {
+  background-color: #c82333;
+}
+
+#shareLinkButton {
+  background-color: #007bff; /* Azul */
+  color: #fff;
+}
+#shareLinkButton:hover {
+  background-color: #0056b3;
+}
+
+#leaveRoomButton {
+  background-color: #6c757d; /* Cinza */
+  color: #fff;
+}
+#leaveRoomButton:hover {
+  background-color: #5a6268;
+}
+
+/* Ícones para os botões de ação (minimalista) */
+.action-buttons-group button svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Responsividade: Ajustes para telas menores */
+@media (max-width: 768px) {
+  .container {
+    padding: 20px;
+  }
+  
+  #chat-container {
+    width: 100vw;
+    height: 100vh;
+    padding: 5px;
+  }
+
+  #input-container textarea {
+    font-size: 12px;
+    padding: 6px;
+  }
+
+  #sendButton {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+
+  #uploadButton {
+    width: 35px;
+    height: 35px;
+  }
+  
+  .action-buttons-group {
+    gap: 3px;
+  }
+
+  .action-buttons-group button {
+    padding: 6px;
+    font-size: 10px;
+  }
+}
+
+/* Estiliza links nas mensagens */
+.message a {
+  color: #00ffff;
+  text-decoration: underline;
+  font-weight: 400;
+}
+
+/* Estilo para links de documentos */
+.document-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.1);
+  text-decoration: none;
+  color: #f0f0f0;
+  font-weight: 600;
+  transition: background-color 0.2s;
+}
+.document-link:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+.document-link svg {
+  width: 24px;
+  height: 24px;
+  color: #ff9900;
+}

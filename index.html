@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- IMPORTANTE: para ocupar a tela toda no mobile -->
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0"/>
+  <title>Chat Online - AntiBlink</title>
+
+  <!-- Google Font (exemplo) -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap"
+    rel="stylesheet"
+  />
+  
+  <!-- Link para o CSS externo -->
+  <link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+  <!-- Tela de setup (entrar/criar sala) -->
+  <div class="container" id="room-setup">
+    <h1>Entrar no Chat</h1>
+    <div class="input-group">
+      <label for="roomCodeInput">Código da Sala</label>
+      <input type="text" id="roomCodeInput" placeholder="Digite o código da sala" />
+    </div>
+    <div class="btn-group">
+      <button id="createRoomButton">Criar Sala</button>
+      <button id="enterRoomButton">Entrar na Sala</button>
+    </div>
+  </div>
+
+  <!-- Container do chat -->
+  <div id="chat-container">
+    <div id="roomCodeDisplay">Código da Sala:</div>
+    <div id="messages"></div>
+
+    <div id="input-container">
+      <textarea id="message-input" placeholder="Digite sua mensagem..." maxlength="9000"></textarea>
+      <button id="sendButton">Enviar</button>
+      <input type="file" id="uploadMedia" style="display: none;" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" />
+      <label for="uploadMedia" id="uploadButton">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-paperclip"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.2a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+      </label>
+    </div>
+    
+    <!-- Botões de ação em uma única linha minimalista -->
+    <div class="action-buttons-group">
+      <button id="clearButton">Limpar</button>
+      <button id="shareLinkButton">Compartilhar</button>
+      <button id="leaveRoomButton">Sair</button>
+    </div>
+  </div>
+
+  <script>
+    /* Variáveis globais */
+    let currentRoomCode = null;
+    let nickname = localStorage.getItem('chatNickname') || null;
+    let color = localStorage.getItem('chatColor') || null;
+    let autoScroll = true;
+    let lastMessageTime = 0;
+    const messageCooldown = 1000; // 1 segundo
+
+    /* Cache de mensagens para evitar piscadas (blinking) */
+    let lastMessages = [];
+
+    /* Seletores */
+    const roomSetupDiv = document.getElementById('room-setup');
+    const chatContainer = document.getElementById('chat-container');
+    const roomCodeInput = document.getElementById('roomCodeInput');
+    const roomCodeDisplay = document.getElementById('roomCodeDisplay');
+    const messagesDiv = document.getElementById('messages');
+    const input = document.getElementById('message-input');
+    const sendButton = document.getElementById('sendButton');
+    const createRoomButton = document.getElementById('createRoomButton');
+    const enterRoomButton = document.getElementById('enterRoomButton');
+    const clearButton = document.getElementById('clearButton');
+    const shareLinkButton = document.getElementById('shareLinkButton');
+    const leaveRoomButton = document.getElementById('leaveRoomButton');
+    const uploadMediaInput = document.getElementById('uploadMedia');
+    const uploadButtonLabel = document.getElementById('uploadButton');
+
+    /* Funções de utilidade */
+    function getRoomCodeFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('room');
+    }
+
+    function setRoomCodeInURL(code) {
+      const newurl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?room=' + code;
+      window.history.pushState({path: newurl}, '', newurl);
+    }
+
+    function displayMessage(message) {
+      const messageElement = document.createElement('div');
+      messageElement.classList.add('message');
+      
+      // Adiciona classe para estilização de mensagem do usuário
+      if (message.nickname === nickname) {
+        messageElement.classList.add('my-message');
+      } else {
+        messageElement.classList.add('other-message');
+      }
+
+      let content = '';
+      
+      // Se for mensagem de texto
+      if (message.text) {
+        // Adiciona o nome do usuário e a hora
+        const time = new Date(message.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        content += `<div class="message-header">
+                      <span class="nickname" style="color: ${message.color};">${message.nickname}</span>
+                      <span class="timestamp">${time}</span>
+                    </div>`;
+        
+        // Converte URLs em links clicáveis
+        const textWithLinks = message.text.replace(/(https?:\/\/[^\s]+)/g, (url) => {
+          return `<a href="${url}" target="_blank">${url}</a>`;
+        });
+        
+        content += `<div class="message-text">${textWithLinks}</div>`;
+      } 
+      // Se for mídia (foto, vídeo ou documento)
+      else if (message.photo || message.video || message.document) {
+        const time = new Date(message.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        content += `<div class="message-header">
+                      <span class="nickname" style="color: ${message.color};">${message.nickname}</span>
+                      <span class="timestamp">${time}</span>
+                    </div>`;
+        
+        if (message.photo) {
+          content += `<img src="${message.photo}" alt="Imagem enviada" onclick="window.open(this.src)">`;
+        } else if (message.video) {
+          content += `<video controls src="${message.video}" onclick="window.open(this.src)"></video>`;
+        } else if (message.document) {
+          const fileName = message.document.split('/').pop();
+          content += `<a href="${message.document}" target="_blank" class="document-link">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-file-text"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                        <span>${fileName}</span>
+                      </a>`;
+        }
+      }
+
+      messageElement.innerHTML = content;
+      messagesDiv.appendChild(messageElement);
+      
+      // Garante que a barra de rolagem vá para o final
+      if (autoScroll) {
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      }
+    }
+
+    function loadMessages() {
+      if (!currentRoomCode) return;
+
+      fetch(`chat.php?action=loadMessages&roomCode=${currentRoomCode}`)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('Erro ao carregar mensagens');
+          }
+          return response.json();
+        })
+        .then(data => {
+          // Verifica se há novas mensagens para evitar "piscadas"
+          if (JSON.stringify(data.messages) !== JSON.stringify(lastMessages)) {
+            messagesDiv.innerHTML = ''; // Limpa o container
+            data.messages.forEach(displayMessage);
+            lastMessages = data.messages;
+          }
+          
+          // Atualiza o contador de usuários
+          const userCount = data.userCount || 0;
+          roomCodeDisplay.textContent = `Sala: ${currentRoomCode} (${userCount} online)`;
+        })
+        .catch(error => {
+          console.error('Erro:', error);
+          // Se a sala não existir mais, volta para a tela de setup
+          if (error.message.includes('404')) {
+            alert('A sala não existe mais ou foi excluída.');
+            leaveRoom();
+          }
+        });
+    }
+
+    function saveMessages(messages) {
+      fetch('chat.php?action=saveMessages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ roomCode: currentRoomCode, messages: messages }),
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.status !== 'success') {
+          console.error('Erro ao salvar mensagens:', data.error);
+        }
+      })
+      .catch(error => console.error('Erro:', error));
+    }
+
+    function sendMessage() {
+      const text = input.value.trim();
+      const now = Date.now();
+
+      if (text === '') return;
+      
+      // Cooldown para evitar spam
+      if (now - lastMessageTime < messageCooldown) {
+        alert('Aguarde um pouco antes de enviar outra mensagem.');
+        return;
+      }
+
+      const message = {
+        nickname: nickname,
+        text: text,
+        timestamp: Math.floor(now / 1000),
+        color: color
+      };
+
+      // Adiciona a nova mensagem ao cache e salva
+      lastMessages.push(message);
+      saveMessages(lastMessages);
+      
+      // Limpa o input e atualiza o tempo
+      input.value = '';
+      lastMessageTime = now;
+      
+      // Força a atualização imediata da tela
+      displayMessage(message);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function uploadMedia() {
+      const file = uploadMediaInput.files[0];
+      if (!file) return;
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('roomCode', currentRoomCode);
+      formData.append('nickname', nickname);
+
+      fetch('chat.php?action=uploadMedia', {
+        method: 'POST',
+        body: formData,
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.status === 'success') {
+          // A mensagem de mídia será carregada no próximo loadMessages
+          console.log('Mídia enviada com sucesso:', data.mediaUrl);
+        } else {
+          alert('Erro ao enviar mídia: ' + data.error);
+        }
+      })
+      .catch(error => console.error('Erro:', error))
+      .finally(() => {
+        uploadMediaInput.value = ''; // Limpa o input file
+      });
+    }
+
+    function createRoom() {
+      fetch('chat.php?action=createRoom')
+        .then(response => response.json())
+        .then(data => {
+          if (data.roomCode) {
+            enterRoom(data.roomCode);
+          } else {
+            alert('Erro ao criar sala: ' + data.error);
+          }
+        })
+        .catch(error => console.error('Erro:', error));
+    }
+
+    function enterRoom(code) {
+      const roomCode = code || roomCodeInput.value.trim().toUpperCase();
+      if (!roomCode) {
+        alert('Por favor, digite um código de sala.');
+        return;
+      }
+
+      const joinUrl = `chat.php?action=joinRoom&roomCode=${roomCode}` + 
+                      (nickname ? `&nickname=${nickname}&color=${encodeURIComponent(color)}` : '');
+
+      fetch(joinUrl)
+        .then(response => {
+          if (!response.ok) {
+            throw new Error('Sala não encontrada');
+          }
+          return response.json();
+        })
+        .then(data => {
+          currentRoomCode = roomCode;
+          
+          // Se o nickname e a cor vierem do servidor (nova sessão), salva no localStorage
+          if (data.nickname && data.color) {
+            nickname = data.nickname;
+            color = data.color;
+            localStorage.setItem('chatNickname', nickname);
+            localStorage.setItem('chatColor', color);
+          }
+          
+          // Esconde setup e mostra chat
+          roomSetupDiv.style.display = 'none';
+          chatContainer.style.display = 'flex';
+          
+          // Atualiza a URL e o display
+          setRoomCodeInURL(currentRoomCode);
+          roomCodeDisplay.textContent = `Sala: ${currentRoomCode} (0 online)`; // Será atualizado no loadMessages
+          
+          // Inicia o carregamento de mensagens
+          loadMessages();
+          setInterval(loadMessages, 3000); // Atualiza a cada 3 segundos
+        })
+        .catch(error => {
+          alert('Erro ao entrar na sala: ' + error.message);
+          console.error('Erro:', error);
+        });
+    }
+
+    function clearMessages() {
+      if (!confirm('Tem certeza que deseja limpar todas as mensagens desta sala? Esta ação é irreversível.')) {
+        return;
+      }
+
+      fetch(`chat.php?action=clearMessages&roomCode=${currentRoomCode}`, {
+        method: 'DELETE'
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.status === 'success') {
+          messagesDiv.innerHTML = '';
+          lastMessages = [];
+          alert('Conversa limpa com sucesso!');
+        } else {
+          alert('Erro ao limpar conversa: ' + data.error);
+        }
+      })
+      .catch(error => console.error('Erro:', error));
+    }
+
+    function shareLink() {
+      const link = window.location.href;
+      navigator.clipboard.writeText(link)
+        .then(() => {
+          alert('Link da sala copiado para a área de transferência!');
+        })
+        .catch(err => {
+          console.error('Erro ao copiar link:', err);
+          alert('Não foi possível copiar o link. Copie manualmente: ' + link);
+        });
+    }
+
+    function leaveRoom() {
+      if (!currentRoomCode || !nickname) return;
+
+      fetch(`chat.php?action=leaveRoom&roomCode=${currentRoomCode}&nickname=${nickname}`, {
+        method: 'DELETE'
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.status === 'success') {
+          alert('Você saiu da sala.');
+        } else {
+          console.error('Erro ao sair da sala:', data.error);
+        }
+        
+        // Reseta o estado
+        currentRoomCode = null;
+        nickname = null;
+        color = null;
+        lastMessages = [];
+        messagesDiv.innerHTML = '';
+        
+        // Limpa o localStorage
+        localStorage.removeItem('chatNickname');
+        localStorage.removeItem('chatColor');
+        
+        // Volta para a tela de setup
+        roomSetupDiv.style.display = 'flex';
+        chatContainer.style.display = 'none';
+        
+        // Limpa a URL
+        window.history.pushState({}, document.title, window.location.pathname);
+      })
+      .catch(error => console.error('Erro:', error));
+    }
+
+    /* Event Listeners */
+    createRoomButton.addEventListener('click', createRoom);
+    enterRoomButton.addEventListener('click', () => enterRoom());
+    sendButton.addEventListener('click', sendMessage);
+    clearButton.addEventListener('click', clearMessages);
+    shareLinkButton.addEventListener('click', shareLink);
+    leaveRoomButton.addEventListener('click', leaveRoom);
+    uploadMediaInput.addEventListener('change', uploadMedia);
+
+    // Enviar mensagem com Enter
+    input.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+    
+    // Auto-scroll toggle
+    messagesDiv.addEventListener('scroll', () => {
+      const isScrolledToBottom = messagesDiv.scrollHeight - messagesDiv.clientHeight <= messagesDiv.scrollTop + 1;
+      autoScroll = isScrolledToBottom;
+    });
+
+    // Tenta entrar na sala se o código estiver na URL
+    const initialRoomCode = getRoomCodeFromURL();
+    if (initialRoomCode) {
+      roomCodeInput.value = initialRoomCode;
+      enterRoom(initialRoomCode);
+    }
+
+    // Se já tem nickname e cor, tenta entrar na sala automaticamente se o código estiver na URL
+    if (initialRoomCode && nickname && color) {
+      enterRoom(initialRoomCode);
+    }
+  </script>
+</body>
+</html>
